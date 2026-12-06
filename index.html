@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gabryelle Prime • Dashboard Consolidada Multi-Ponto</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Chart.js para gráficos comparativos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        },
+                        dark: {
+                            bg: '#121214',
+                            card: '#1e1e24',
+                            border: '#2d2d35',
+                            hover: '#282830'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #121214; }
+        ::-webkit-scrollbar-thumb { background: #2d2d35; border-radius: 3px; }
+        .glass-card {
+            background: linear-gradient(145deg, #1e1e24 0%, #18181d 100%);
+            border: 1px solid #2d2d35;
+        }
+        .pulse-dot {
+            animation: pulseRing 2s infinite;
+        }
+        @keyframes pulseRing {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+            70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+    </style>
+</head>
+<body class="bg-dark-bg text-gray-100 font-sans antialiased min-h-screen flex flex-col selection:bg-gold-500 selection:text-black">
+
+    <!-- HEADER / BARRA DE CONTROLE -->
+    <header class="bg-dark-card border-b border-dark-border sticky top-0 z-30 px-4 md:px-6 py-3.5 shadow-xl">
+        <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gold-500/15 border border-gold-500/40 flex items-center justify-center">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5 text-gold-500"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base tracking-wide text-white">GABRYELLE PRIME • DASHBOARD GERENCIAL</h1>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-gold-500/15 text-gold-400 border border-gold-500/30">MULTI-PDV</span>
+                    </div>
+                    <p class="text-xs text-gray-400">Visão consolidada em tempo real das duas unidades</p>
+                </div>
+            </div>
+
+            <!-- Filtro de Unidade + Status de Conexão -->
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Seletor de Filtro -->
+                <div class="inline-flex rounded-lg bg-dark-bg p-1 border border-dark-border text-xs font-semibold">
+                    <button onclick="setUnitFilter('ALL')" id="filter-ALL" class="unit-btn px-3 py-1.5 rounded-md bg-gold-500 text-black transition">Todas as Unidades</button>
+                    <button onclick="setUnitFilter('PDV1')" id="filter-PDV1" class="unit-btn px-3 py-1.5 rounded-md text-gray-400 hover:text-white transition">Ponto 01</button>
+                    <button onclick="setUnitFilter('PDV2')" id="filter-PDV2" class="unit-btn px-3 py-1.5 rounded-md text-gray-400 hover:text-white transition">Ponto 02</button>
+                </div>
+
+                <!-- Indicadores de Sincronização Supabase -->
+                <div class="flex items-center gap-2 bg-dark-bg border border-dark-border rounded-lg px-3 py-1.5 text-xs">
+                    <span id="status-dot-1" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="status-txt-1" class="text-gray-300">Ponto 1</span>
+                    <span class="text-dark-border">|</span>
+                    <span id="status-dot-2" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="status-txt-2" class="text-gray-300">Ponto 2</span>
+                </div>
+
+                <button onclick="refreshAllData(true)" id="btn-refresh" class="flex items-center gap-1.5 bg-dark-bg hover:bg-dark-hover border border-dark-border text-xs px-3 py-2 rounded-lg text-gray-200 transition">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-gold-500"></i>
+                    <span id="last-sync-label">Atualizar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 md:p-6 space-y-6">
+
+        <!-- STATUS DOS CAIXAS POR PONTO -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4" id="cash-status-cards">
+            <!-- Preenchido via JS -->
+        </section>
+
+        <!-- KPIs PRINCIPAIS CONSOLIDADOS -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-grid">
+            <!-- Preenchido via JS -->
+        </section>
+
+        <!-- GRÁFICOS: VENDAS POR CANAL E FORMAS DE PAGAMENTO -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Comparativo entre Pontos e Canais -->
+            <div class="lg:col-span-2 glass-card rounded-2xl p-5 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="font-bold text-sm text-white">Faturamento por Canal e Unidade</h2>
+                        <p class="text-xs text-gray-400">Comparativo entre Delivery, Mesas e Balcão/Retirada</p>
+                    </div>
+                    <span class="text-xs text-gold-400 font-semibold" id="chart-total-label">R$ 0,00</span>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="channelChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Formas de Pagamento -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                <div class="mb-4">
+                    <h2 class="font-bold text-sm text-white">Meios de Pagamento</h2>
+                    <p class="text-xs text-gray-400">Distribuição do caixa ativo selecionado</p>
+                </div>
+                <div class="relative h-48 w-full flex items-center justify-center">
+                    <canvas id="paymentChart"></canvas>
+                </div>
+                <div id="payment-legend" class="mt-4 space-y-1.5 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- OPERAÇÃO EM TEMPO REAL: KDS, MESAS ABERTAS E ENTREGADORES -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Monitor Operacional / Cozinha & Mesas -->
+            <div class="glass-card rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-dark-border pb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="flame" class="w-4 h-4 text-gold-500"></i>
+                        <h3 class="font-bold text-sm text-white">Operação & Cozinha (KDS)</h3>
+                    </div>
+                    <span id="op-badge" class="text-[11px] font-mono bg-gold-500/15 text-gold-400 px-2 py-0.5 rounded">0 ativos</span>
+                </div>
+                <div id="operation-summary" class="space-y-3 text-xs"></div>
+            </div>
+
+            <!-- Desempenho por Atendente -->
+            <div class="glass-card rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-dark-border pb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="award" class="w-4 h-4 text-gold-500"></i>
+                        <h3 class="font-bold text-sm text-white">Vendas por Atendente</h3>
+                    </div>
+                    <span class="text-[11px] text-gray-400">Sessão atual</span>
+                </div>
+                <div id="attendants-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1 text-xs"></div>
+            </div>
+
+            <!-- Acerto de Entregadores & Taxas de Serviço -->
+            <div class="glass-card rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-dark-border pb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="bike" class="w-4 h-4 text-gold-500"></i>
+                        <h3 class="font-bold text-sm text-white">Entregadores & Taxas</h3>
+                    </div>
+                    <span class="text-[11px] text-gray-400">Expedição / Serviço</span>
+                </div>
+                <div id="drivers-and-fees" class="space-y-3 max-h-64 overflow-y-auto pr-1 text-xs"></div>
+            </div>
+
+        </section>
+
+        <!-- ÚLTIMOS PEDIDOS E MOVIMENTAÇÕES CONSOLIDADAS -->
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            
+            <!-- Últimos Pedidos -->
+            <div class="glass-card rounded-2xl overflow-hidden">
+                <div class="p-4 border-b border-dark-border flex items-center justify-between">
+                    <div>
+                        <h3 class="font-bold text-sm text-white">Pedidos Recentes (Tempo Real)</h3>
+                        <p class="text-[11px] text-gray-400">Últimos lançamentos nas unidades</p>
+                    </div>
+                    <span id="recent-orders-count" class="text-xs text-gray-400">0 pedidos</span>
+                </div>
+                <div class="overflow-x-auto max-h-96">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-dark-bg text-gray-400 uppercase text-[10px] border-b border-dark-border sticky top-0">
+                            <tr>
+                                <th class="p-3">Unidade</th>
+                                <th class="p-3">Pedido</th>
+                                <th class="p-3">Origem / Cliente</th>
+                                <th class="p-3">Status</th>
+                                <th class="p-3 text-right">Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-orders-body" class="divide-y divide-dark-border text-gray-300"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Extrato Consolidado do Caixa -->
+            <div class="glass-card rounded-2xl overflow-hidden">
+                <div class="p-4 border-b border-dark-border flex items-center justify-between">
+                    <div>
+                        <h3 class="font-bold text-sm text-white">Movimentações Financeiras</h3>
+                        <p class="text-[11px] text-gray-400">Vendas, suprimentos e sangrias dos caixas abertos</p>
+                    </div>
+                    <span id="recent-movs-count" class="text-xs text-gray-400">0 lançamentos</span>
+                </div>
+                <div class="overflow-x-auto max-h-96">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-dark-bg text-gray-400 uppercase text-[10px] border-b border-dark-border sticky top-0">
+                            <tr>
+                                <th class="p-3">Unidade</th>
+                                <th class="p-3">Hora</th>
+                                <th class="p-3">Descrição</th>
+                                <th class="p-3">Forma</th>
+                                <th class="p-3 text-right">Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-movs-body" class="divide-y divide-dark-border text-gray-300"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- HISTÓRICO DE CAIXAS ENCERRADOS -->
+        <section class="glass-card rounded-2xl p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dark-border pb-3">
+                <div>
+                    <h3 class="font-bold text-sm text-white">Histórico de Sessões Encerradas</h3>
+                    <p class="text-xs text-gray-400">Fechamentos anteriores salvos no banco de dados das duas unidades</p>
+                </div>
+                <div class="text-xs text-gold-400 font-semibold" id="history-total-summary"></div>
+            </div>
+            <div id="closed-sessions-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </section>
+
+    </main>
+
+    <script>
+        // =========================================================================
+        // CONFIGURAÇÃO DAS DUAS INSTÂNCIAS SUPABASE (PONTO 1 E PONTO 2)
+        // =========================================================================
+        const UNITS = [
+            {
+                id: 'PDV1',
+                name: 'Ponto 01 • Pizzaria Gabryelle',
+                shortName: 'Ponto 01',
+                badgeColor: 'amber',
+                url: 'https://yptzvzsygubopgpoewng.supabase.co',
+                key: 'sb_publishable_9p-2raPKvQFSYsYEk1LtzA_xsJ9nYMe'
+            },
+            {
+                id: 'PDV2',
+                name: 'Ponto 02 • Gabryelle Prime',
+                shortName: 'Ponto 02',
+                badgeColor: 'sky',
+                url: 'https://ciousuoedyezkltyfvqb.supabase.co',
+                key: 'sb_publishable_hts4YS3W97DfKWQQSq3XAw_zdgtNteA'
+            }
+        ];
+
+        const PAY_METHODS = ['Dinheiro', 'PIX', 'Cartão de Crédito', 'Cartão de Débito'];
+        const clients = {};
+        const unitStates = { PDV1: null, PDV2: null };
+        const unitUsers = { PDV1: [], PDV2: [] };
+        let currentFilter = 'ALL';
+        let channelChartInstance = null;
+        let paymentChartInstance = null;
+
+        // Utilitários
+        const $ = id => document.getElementById(id);
+        const money = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+        // =========================================================================
+        // INICIALIZAÇÃO E REALTIME
+        // =========================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+
+            UNITS.forEach((unit, idx) => {
+                clients[unit.id] = window.supabase.createClient(unit.url, unit.key, {
+                    auth: { persistSession: false, autoRefreshToken: false }
+                });
+
+                // Escuta alterações em tempo real na tabela app_state
+                clients[unit.id]
+                    .channel(`dashboard-${unit.id}`)
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state', filter: 'id=eq.gp_state' }, payload => {
+                        if (payload.new?.data) {
+                            unitStates[unit.id] = payload.new.data;
+                            setUnitConnectionStatus(idx + 1, true);
+                            renderDashboard();
+                        }
+                    })
+                    .subscribe();
+            });
+
+            refreshAllData(false);
+            setInterval(() => refreshAllData(false), 10000);
+        });
+
+        function setUnitConnectionStatus(index, online) {
+            const dot = $(`status-dot-${index}`);
+            const txt = $(`status-txt-${index}`);
+            if (!dot || !txt) return;
+            dot.className = `w-2 h-2 rounded-full ${online ? 'bg-emerald-500 pulse-dot' : 'bg-red-500'}`;
+            txt.className = online ? 'text-emerald-400 font-medium' : 'text-red-400';
+        }
+
+        async function refreshAllData(manual = false) {
+            const icon = $('btn-refresh')?.querySelector('svg');
+            if (icon && manual) icon.classList.add('animate-spin');
+
+            await Promise.all(UNITS.map(async (unit, idx) => {
+                try {
+                    const [stateRes, usersRes] = await Promise.all([
+                        clients[unit.id].from('app_state').select('data, updated_at').eq('id', 'gp_state').single(),
+                        clients[unit.id].from('usuarios').select('*')
+                    ]);
+
+                    if (stateRes.error && stateRes.error.code !== 'PGRST116') throw stateRes.error;
+                    if (stateRes.data?.data) {
+                        unitStates[unit.id] = stateRes.data.data;
+                    }
+                    if (Array.isArray(usersRes.data)) {
+                        unitUsers[unit.id] = usersRes.data;
+                    }
+                    setUnitConnectionStatus(idx + 1, true);
+                } catch (err) {
+                    console.error(`Erro ao sincronizar ${unit.name}:`, err);
+                    setUnitConnectionStatus(idx + 1, false);
+                }
+            }));
+
+            const now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            $('last-sync-label').textContent = `Sincronizado ${now}`;
+            if (icon) icon.classList.remove('animate-spin');
+
+            renderDashboard();
+        }
+
+        function setUnitFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.unit-btn').forEach(btn => {
+                const active = btn.id === `filter-${filter}`;
+                btn.className = `unit-btn px-3 py-1.5 rounded-md transition ${active ? 'bg-gold-500 text-black' : 'text-gray-400 hover:text-white'}`;
+            });
+            renderDashboard();
+        }
+
+        // =========================================================================
+        // MOTOR DE CÁLCULO E CONSOLIDAÇÃO (ESPELHO DA LÓGICA DOS PDVs)
+        // =========================================================================
+        function extractSessionMetrics(unitId, state) {
+            const unitMeta = UNITS.find(u => u.id === unitId);
+            if (!state) {
+                return {
+                    unit: unitMeta,
+                    hasData: false,
+                    isOpen: false,
+                    caixa: null,
+                    initial: 0,
+                    supplies: 0,
+                    withdrawals: 0,
+                    sales: 0,
+                    drawerCash: 0,
+                    byPayment: Object.fromEntries(PAY_METHODS.map(p => [p, 0])),
+                    channels: {
+                        DELIVERY: { total: 0, count: 0, fee: 0 },
+                        MESA: { total: 0, count: 0, service: 0 },
+                        BALCAO: { total: 0, count: 0 }
+                    },
+                    attendants: {},
+                    drivers: [],
+                    openTablesCount: 0,
+                    openTablesTotal: 0,
+                    kdsPendingCount: 0,
+                    awaitingPaymentCount: 0,
+                    awaitingPaymentTotal: 0,
+                    serviceFeesTotal: 0,
+                    orders: [],
+                    movs: [],
+                    history: []
+                };
+            }
+
+            const caixa = state.caixa || { status: 'FECHADO', initial: 0, movs: [] };
+            const isOpen = caixa.status !== 'FECHADO';
+            const movs = isOpen && Array.isArray(caixa.movs) ? caixa.movs : [];
+            const orders = Array.isArray(state.orders) ? state.orders : [];
+            const salesMovs = movs.filter(m => m.type === 'Venda');
+
+            const sumType = t => movs.filter(m => m.type === t).reduce((s, m) => s + Number(m.v || 0), 0);
+            const byPayment = Object.fromEntries(PAY_METHODS.map(pay => [
+                pay,
+                salesMovs.filter(m => m.pay === pay).reduce((s, m) => s + Number(m.v || 0), 0)
+            ]));
+
+            const supplies = sumType('Suprimento');
+            const withdrawals = sumType('Sangria');
+            const sales = salesMovs.reduce((s, m) => s + Number(m.v || 0), 0);
+            const initial = isOpen ? Number(caixa.initial || 0) : 0;
+            const drawerCash = isOpen ? (initial + supplies - withdrawals + (byPayment['Dinheiro'] || 0)) : 0;
+
+            // Canais
+            const channels = {
+                DELIVERY: { total: 0, count: 0, fee: 0 },
+                MESA: { total: 0, count: 0, service: 0 },
+                BALCAO: { total: 0, count: 0 }
+            };
+            const attendants = {};
+
+            salesMovs.forEach(m => {
+                const orderId = m.orderId || Number((m.desc || '').match(/Pedido Nº (\d+)/)?.[1]);
+                const order = m.orderSnapshot || orders.find(o => o.id === orderId);
+                const type = order?.type || m.orderType || 'BALCAO';
+                const val = Number(m.v || 0);
+
+                if (type === 'DELIVERY') {
+                    channels.DELIVERY.total += val;
+                    if (!m.adjustment) channels.DELIVERY.count++;
+                    if (order && !m.adjustment) channels.DELIVERY.fee += Number(order.taxa || 0);
+                } else if (type === 'MESA') {
+                    channels.MESA.total += val;
+                    if (!m.adjustment) channels.MESA.count++;
+                    if (order && !m.adjustment) channels.MESA.service += Number(order.svc || 0);
+                } else {
+                    channels.BALCAO.total += val;
+                    if (!m.adjustment) channels.BALCAO.count++;
+                }
+
+                const att = order?.by || m.by || 'Não informado';
+                attendants[att] = (attendants[att] || 0) + val;
+            });
+
+            // Entregadores na sessão atual
+            const driversMap = new Map();
+            (isOpen ? (caixa.deliveryDispatches || []) : []).forEach(d => {
+                const key = `${unitId}:${d.driverName}`;
+                const cur = driversMap.get(key) || { unit: unitMeta.shortName, name: d.driverName, count: 0, fee: 0 };
+                cur.count++;
+                cur.fee += Number(d.fee || 0);
+                driversMap.set(key, cur);
+            });
+
+            // Operação em tempo real (Pedidos abertos, mesas ocupadas, KDS)
+            const activeOrders = orders.filter(o => o.status !== 'CANCELADO');
+            const openTableOrders = activeOrders.filter(o => o.type === 'MESA' && !o.paid);
+            const openTablesSet = new Set(openTableOrders.map(o => Number(o.mesa)));
+            const openTablesTotal = openTableOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+            const kdsPendingCount = activeOrders.filter(o => o.status === 'PENDENTE').length;
+            const awaitingOrders = activeOrders.filter(o => !o.paid && o.type !== 'MESA');
+            const awaitingPaymentCount = awaitingOrders.length;
+            const awaitingPaymentTotal = awaitingOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+
+            // Taxas de serviço pagas (comandas)
+            const serviceFeesTotal = activeOrders
+                .filter(o => o.type === 'MESA' && o.paid)
+                .reduce((s, o) => s + Number(o.svc || 0), 0);
+
+            return {
+                unit: unitMeta,
+                hasData: true,
+                isOpen,
+                caixa,
+                initial,
+                supplies,
+                withdrawals,
+                sales,
+                drawerCash,
+                byPayment,
+                channels,
+                attendants,
+                drivers: Array.from(driversMap.values()),
+                openTablesCount: openTablesSet.size,
+                openTablesTotal,
+                kdsPendingCount,
+                awaitingPaymentCount,
+                awaitingPaymentTotal,
+                serviceFeesTotal,
+                orders: orders.map(o => ({ ...o, _unit: unitMeta })),
+                movs: movs.map(m => ({ ...m, _unit: unitMeta })),
+                history: (Array.isArray(state.caixaHistory) ? state.caixaHistory : []).map(h => ({ ...h, _unit: unitMeta }))
+            };
+        }
+
+        // =========================================================================
+        // RENDERIZAÇÃO DA DASHBOARD
+        // =========================================================================
+        function renderDashboard() {
+            const metricsByUnit = {
+                PDV1: extractSessionMetrics('PDV1', unitStates.PDV1),
+                PDV2: extractSessionMetrics('PDV2', unitStates.PDV2)
+            };
+
+            const activeList = currentFilter === 'ALL'
+                ? [metricsByUnit.PDV1, metricsByUnit.PDV2]
+                : [metricsByUnit[currentFilter]];
+
+            // 1. Cards de Status dos Caixas (sempre mostra ambos para visão gerencial)
+            renderCashStatusCards([metricsByUnit.PDV1, metricsByUnit.PDV2]);
+
+            // 2. KPIs Consolidados
+            renderKPIs(activeList);
+
+            // 3. Gráficos
+            renderCharts(activeList, metricsByUnit);
+
+            // 4. Operação, Atendentes e Entregadores
+            renderOperationSection(activeList);
+            renderAttendants(activeList);
+            renderDriversAndFees(activeList);
+
+            // 5. Tabelas de Pedidos e Movimentações
+            renderRecentOrders(activeList);
+            renderRecentMovements(activeList);
+
+            // 6. Histórico de Caixas Encerrados
+            renderClosedHistory(activeList);
+
+            lucide.createIcons();
+        }
+
+        function renderCashStatusCards(list) {
+            $('cash-status-cards').innerHTML = list.map(m => {
+                const open = m.isOpen;
+                const openedAt = m.caixa?.at ? new Date(m.caixa.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+                return `
+                <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-4 ${open ? 'border-l-emerald-500' : 'border-l-red-500'}">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-sm text-white">${esc(m.unit.name)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${open ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-red-500/15 text-red-400 border border-red-500/30'}">
+                                ${open ? 'CAIXA ABERTO' : 'CAIXA FECHADO'}
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-400">
+                            ${open ? `Sessão #${esc(m.caixa.id)} • Aberto em ${openedAt}` : 'Aguardando abertura de caixa no PDV'}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-5 text-right">
+                        <div>
+                            <div class="text-[10px] uppercase text-gray-500">Vendas Sessão</div>
+                            <div class="text-sm font-bold text-gold-400">${money(m.sales)}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] uppercase text-gray-500">Gaveta (Dinheiro)</div>
+                            <div class="text-sm font-bold text-white">${money(m.drawerCash)}</div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderKPIs(list) {
+            const totalSales = list.reduce((s, m) => s + m.sales, 0);
+            const totalDrawer = list.reduce((s, m) => s + m.drawerCash, 0);
+            const totalOpenTables = list.reduce((s, m) => s + m.openTablesTotal, 0);
+            const openTablesCount = list.reduce((s, m) => s + m.openTablesCount, 0);
+            const awaitingTotal = list.reduce((s, m) => s + m.awaitingPaymentTotal, 0);
+            const awaitingCount = list.reduce((s, m) => s + m.awaitingPaymentCount, 0);
+            const totalSalesCount = list.reduce((s, m) => s + m.channels.DELIVERY.count + m.channels.MESA.count + m.channels.BALCAO.count, 0);
+            const avgTicket = totalSalesCount > 0 ? totalSales / totalSalesCount : 0;
+
+            const kpis = [
+                {
+                    title: 'Faturamento (Sessão Ativa)',
+                    value: money(totalSales),
+                    sub: `${totalSalesCount} venda(s) • Ticket médio ${money(avgTicket)}`,
+                    icon: 'trending-up',
+                    color: 'gold'
+                },
+                {
+                    title: 'Saldo em Gaveta (Dinheiro)',
+                    value: money(totalDrawer),
+                    sub: `Inicial + Suprimentos + Dinheiro − Sangrias`,
+                    icon: 'wallet',
+                    color: 'emerald'
+                },
+                {
+                    title: 'Consumo em Mesas Abertas',
+                    value: money(totalOpenTables),
+                    sub: `${openTablesCount} mesa(s) ocupada(s) no momento`,
+                    icon: 'utensils',
+                    color: 'amber'
+                },
+                {
+                    title: 'A Receber (Delivery / Retirada)',
+                    value: money(awaitingTotal),
+                    sub: `${awaitingCount} pedido(s) aguardando acerto`,
+                    icon: 'clock',
+                    color: 'sky'
+                }
+            ];
+
+            $('kpi-grid').innerHTML = kpis.map(k => `
+                <div class="glass-card rounded-2xl p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-gray-400 font-medium">${k.title}</span>
+                        <div class="w-8 h-8 rounded-lg bg-${k.color}-500/15 flex items-center justify-center text-${k.color}-400">
+                            <i data-lucide="${k.icon}" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="text-2xl font-bold text-white tracking-tight">${k.value}</div>
+                    <div class="text-[11px] text-gray-400">${k.sub}</div>
+                </div>
+            `).join('');
+        }
+
+        function renderCharts(activeList, metricsByUnit) {
+            const totalSales = activeList.reduce((s, m) => s + m.sales, 0);
+            $('chart-total-label').textContent = `Total: ${money(totalSales)}`;
+
+            // Gráfico 1: Barras por Canal
+            const ctxChannel = $('channelChart').getContext('2d');
+            if (channelChartInstance) channelChartInstance.destroy();
+
+            const datasets = [];
+            if (currentFilter === 'ALL' || currentFilter === 'PDV1') {
+                const m1 = metricsByUnit.PDV1;
+                datasets.push({
+                    label: 'Ponto 01',
+                    data: [m1.channels.DELIVERY.total, m1.channels.MESA.total, m1.channels.BALCAO.total],
+                    backgroundColor: '#f59e0b',
+                    borderRadius: 6
+                });
+            }
+            if (currentFilter === 'ALL' || currentFilter === 'PDV2') {
+                const m2 = metricsByUnit.PDV2;
+                datasets.push({
+                    label: 'Ponto 02',
+                    data: [m2.channels.DELIVERY.total, m2.channels.MESA.total, m2.channels.BALCAO.total],
+                    backgroundColor: '#38bdf8',
+                    borderRadius: 6
+                });
+            }
+
+            channelChartInstance = new Chart(ctxChannel, {
+                type: 'bar',
+                data: {
+                    labels: ['Delivery', 'Mesas / Comandas', 'Balcão / Retirada'],
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#9ca3af', font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `${ctx.dataset.label}: ${money(ctx.raw)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#9ca3af' }, grid: { display: false } },
+                        y: {
+                            ticks: { color: '#9ca3af', callback: v => 'R$ ' + v },
+                            grid: { color: '#2d2d35' }
+                        }
+                    }
+                }
+            });
+
+            // Gráfico 2: Rosca por Forma de Pagamento
+            const payTotals = PAY_METHODS.map(method =>
+                activeList.reduce((sum, m) => sum + (m.byPayment[method] || 0), 0)
+            );
+            const payColors = ['#10b981', '#f59e0b', '#38bdf8', '#a855f7'];
+
+            const ctxPay = $('paymentChart').getContext('2d');
+            if (paymentChartInstance) paymentChartInstance.destroy();
+
+            paymentChartInstance = new Chart(ctxPay, {
+                type: 'doughnut',
+                data: {
+                    labels: PAY_METHODS,
+                    datasets: [{
+                        data: payTotals.some(v => v > 0) ? payTotals : [1],
+                        backgroundColor: payTotals.some(v => v > 0) ? payColors : ['#2d2d35'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: payTotals.some(v => v > 0),
+                            callbacks: {
+                                label: ctx => `${ctx.label}: ${money(ctx.raw)}`
+                            }
+                        }
+                    }
+                }
+            });
+
+            $('payment-legend').innerHTML = PAY_METHODS.map((method, i) => `
+                <div class="flex items-center justify-between text-gray-300">
+                    <span class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background:${payColors[i]}"></span>
+                        <span>${method}</span>
+                    </span>
+                    <span class="font-semibold text-white">${money(payTotals[i])}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderOperationSection(list) {
+            const kdsTotal = list.reduce((s, m) => s + m.kdsPendingCount, 0);
+            const tablesTotal = list.reduce((s, m) => s + m.openTablesCount, 0);
+            const delFees = list.reduce((s, m) => s + m.channels.DELIVERY.fee, 0);
+            const supplies = list.reduce((s, m) => s + m.supplies, 0);
+            const withdrawals = list.reduce((s, m) => s + m.withdrawals, 0);
+
+            $('op-badge').textContent = `${kdsTotal} na cozinha`;
+
+            const row = (label, val, badgeClass = 'text-white') => `
+                <div class="flex items-center justify-between bg-dark-bg border border-dark-border rounded-lg px-3 py-2">
+                    <span class="text-gray-400">${label}</span>
+                    <span class="font-bold ${badgeClass}">${val}</span>
+                </div>`;
+
+            $('operation-summary').innerHTML = `
+                ${row('Pedidos em preparo (KDS)', `${kdsTotal} pedido(s)`, kdsTotal > 0 ? 'text-gold-400' : 'text-emerald-400')}
+                ${row('Mesas ocupadas agora', `${tablesTotal} mesa(s)`, 'text-white')}
+                ${row('Taxas de entrega faturadas', money(delFees), 'text-sky-400')}
+                ${row('Suprimentos no caixa', money(supplies), 'text-emerald-400')}
+                ${row('Sangrias realizadas', `- ${money(withdrawals)}`, 'text-red-400')}
+            `;
+        }
+
+        function renderAttendants(list) {
+            const combined = {};
+            list.forEach(m => {
+                Object.entries(m.attendants).forEach(([name, val]) => {
+                    const label = currentFilter === 'ALL' ? `${name} (${m.unit.shortName})` : name;
+                    combined[label] = (combined[label] || 0) + val;
+                });
+            });
+
+            const sorted = Object.entries(combined).sort((a, b) => b[1] - a[1]);
+            const maxVal = sorted[0]?.[1] || 1;
+
+            $('attendants-list').innerHTML = sorted.map(([name, val]) => {
+                const pct = Math.max(6, Math.round((val / maxVal) * 100));
+                return `
+                <div class="space-y-1">
+                    <div class="flex justify-between text-gray-200">
+                        <span class="font-medium truncate pr-2">${esc(name)}</span>
+                        <span class="font-bold text-gold-400 whitespace-nowrap">${money(val)}</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-dark-bg rounded-full overflow-hidden">
+                        <div class="h-full bg-gold-500 rounded-full" style="width:${pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('') || '<p class="text-gray-500 py-6 text-center">Nenhuma venda registrada na sessão atual.</p>';
+        }
+
+        function renderDriversAndFees(list) {
+            const allDrivers = list.flatMap(m => m.drivers);
+            const serviceFees = list.reduce((s, m) => s + m.serviceFeesTotal, 0);
+
+            let html = `
+                <div class="bg-dark-bg border border-dark-border rounded-lg p-3 flex items-center justify-between">
+                    <div>
+                        <div class="text-gray-400">Taxas de serviço (10% Mesas pagas)</div>
+                        <div class="text-[10px] text-gray-500">Acumulado nos pedidos pagos</div>
+                    </div>
+                    <span class="text-sm font-bold text-emerald-400">${money(serviceFees)}</span>
+                </div>
+                <div class="text-[10px] uppercase tracking-wider text-gray-500 font-bold pt-1">Acerto de Entregadores (Sessão)</div>
+            `;
+
+            if (allDrivers.length) {
+                html += allDrivers.map(d => `
+                    <div class="flex items-center justify-between bg-dark-bg border border-dark-border rounded-lg px-3 py-2">
+                        <div>
+                            <div class="font-semibold text-white">${esc(d.name)}</div>
+                            <div class="text-[10px] text-gray-400">${esc(d.unit)} • ${d.count} entrega(s)</div>
+                        </div>
+                        <span class="font-bold text-gold-400">${money(d.fee)}</span>
+                    </div>
+                `).join('');
+            } else {
+                html += '<p class="text-gray-500 text-center py-4">Nenhuma entrega expedida na sessão atual.</p>';
+            }
+
+            $('drivers-and-fees').innerHTML = html;
+        }
+
+        function renderRecentOrders(list) {
+            const allOrders = list.flatMap(m => m.orders)
+                .sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))
+                .slice(0, 25);
+
+            $('recent-orders-count').textContent = `${allOrders.length} exibidos`;
+
+            const statusBadge = o => {
+                if (o.status === 'CANCELADO') return ['Cancelado', 'bg-red-500/15 text-red-400'];
+                if (o.paid && o.status !== 'PENDENTE') return ['Concluído', 'bg-emerald-500/15 text-emerald-400'];
+                if (o.type === 'MESA') return ['Mesa Aberta', 'bg-amber-500/15 text-amber-400'];
+                if (o.status === 'PENDENTE') return ['Cozinha', 'bg-gold-500/15 text-gold-400'];
+                return ['A Receber', 'bg-sky-500/15 text-sky-400'];
+            };
+
+            $('recent-orders-body').innerHTML = allOrders.map(o => {
+                const [lbl, cls] = statusBadge(o);
+                const origin = o.type === 'MESA' ? `Mesa ${o.mesa}` : o.type === 'DELIVERY' ? `Delivery • ${o.cli || ''}` : `Balcão ${o.cli ? '• ' + o.cli : ''}`;
+                const time = o.at ? new Date(o.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+                return `
+                <tr class="hover:bg-dark-hover transition">
+                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${o._unit.badgeColor}-500/15 text-${o._unit.badgeColor}-400">${esc(o._unit.shortName)}</span></td>
+                    <td class="p-3 font-bold text-white">#${o.id} <span class="font-normal text-gray-500 text-[10px]">${time}</span></td>
+                    <td class="p-3 text-gray-300">${esc(origin)}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${cls}">${lbl}</span></td>
+                    <td class="p-3 text-right font-bold text-white">${money(o.total)}</td>
+                </tr>`;
+            }).join('') || '<tr><td colspan="5" class="p-6 text-center text-gray-500">Nenhum pedido encontrado.</td></tr>';
+        }
+
+        function renderRecentMovements(list) {
+            const allMovs = list.flatMap(m => m.movs)
+                .sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0))
+                .slice(0, 25);
+
+            $('recent-movs-count').textContent = `${allMovs.length} exibidos`;
+
+            $('recent-movs-body').innerHTML = allMovs.map(m => {
+                const time = m.t ? new Date(m.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+                const isNeg = m.type === 'Sangria' || Number(m.v) < 0;
+                return `
+                <tr class="hover:bg-dark-hover transition">
+                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${m._unit.badgeColor}-500/15 text-${m._unit.badgeColor}-400">${esc(m._unit.shortName)}</span></td>
+                    <td class="p-3 font-mono text-gray-400">${time}</td>
+                    <td class="p-3 text-white font-medium">${esc(m.desc)}</td>
+                    <td class="p-3 text-gray-400">${esc(m.pay || m.type)}</td>
+                    <td class="p-3 text-right font-bold ${isNeg ? 'text-red-400' : 'text-emerald-400'}">${m.type === 'Sangria' ? '- ' : ''}${money(m.v)}</td>
+                </tr>`;
+            }).join('') || '<tr><td colspan="5" class="p-6 text-center text-gray-500">Nenhuma movimentação nos caixas ativos.</td></tr>';
+        }
+
+        function renderClosedHistory(list) {
+            const history = list.flatMap(m => m.history)
+                .sort((a, b) => new Date(b.closedAt || b.at || 0) - new Date(a.closedAt || a.at || 0))
+                .slice(0, 9);
+
+            const totalClosedSales = history.reduce((s, h) => s + Number(h.summary?.sales || 0), 0);
+            $('history-total-summary').textContent = `${history.length} sessão(ões) recente(s) • Total: ${money(totalClosedSales)}`;
+
+            $('closed-sessions-grid').innerHTML = history.map(h => {
+                const closedDate = h.closedAt ? new Date(h.closedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+                const sales = Number(h.summary?.sales || 0);
+                const drawer = Number(h.remainingCash ?? h.summary?.drawerCash ?? 0);
+                return `
+                <div class="bg-dark-bg border border-dark-border rounded-xl p-3.5 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${h._unit.badgeColor}-500/15 text-${h._unit.badgeColor}-400">${esc(h._unit.shortName)}</span>
+                        <span class="text-[11px] text-gray-400">Fechado: ${closedDate}</span>
+                    </div>
+                    <div class="flex justify-between pt-1">
+                        <span class="text-gray-400">Sessão #${esc(h.id)}</span>
+                        <span class="text-gray-300">Por: ${esc(h.closedBy || '—')}</span>
+                    </div>
+                    <div class="flex justify-between border-t border-dark-border pt-2">
+                        <div>
+                            <div class="text-[10px] text-gray-500">Vendas</div>
+                            <div class="font-bold text-gold-400">${money(sales)}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] text-gray-500">Ficou no caixa</div>
+                            <div class="font-bold text-white">${money(drawer)}</div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('') || '<p class="col-span-full text-center text-xs text-gray-500 py-4">Nenhum fechamento de caixa registrado no histórico.</p>';
+        }
+    </script>
+</body>
+</html>
